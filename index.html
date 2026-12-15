@@ -93,6 +93,25 @@ input,textarea{font:inherit;color:var(--text);min-width:0}
 #nameRow{overflow:hidden;max-height:0;opacity:0;transition:max-height .3s,opacity .3s}
 #nameRow.open{max-height:70px;opacity:1}
 @media (prefers-reduced-motion:reduce){.cube,#auth::before,#auth::after{animation:none}.brand,#auth p.tag,.card{animation:none}}
+.nav{display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.nav button{flex:1;padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--muted);transition:color .2s}
+.nav button span{font-size:22px;transition:transform .25s}
+.nav button.on{color:var(--p);font-weight:700}.nav button.on span{transform:translateY(-2px) scale(1.2)}
+.pg{flex:1;overflow-y:auto;animation:fade .3s both}
+@keyframes fade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.row{animation:fade .35s both}
+.row:active,.btn:active,.mini:active,.ic:active{transform:scale(.96)}
+.m{animation:pop .2s both}@keyframes pop{from{opacity:0;transform:scale(.9)}}
+.ring{padding:3px;border-radius:50%;background:conic-gradient(var(--p),#22c55e,var(--p));flex:none}
+.ring .av{border-color:var(--card)}
+.mini{padding:8px 14px;border-radius:18px;font-size:14px;background:var(--p);color:#fff;transition:transform .15s}
+.mini.g{background:var(--bg);color:var(--text);border:1px solid var(--line)}
+.top .ic{position:relative}
+.pb{position:absolute;top:1px;right:1px;background:#ef4444;color:#fff;border-radius:9px;font-size:11px;min-width:17px;line-height:17px;animation:pop .3s}
+#story{position:fixed;inset:0;z-index:10;display:grid;place-items:center;color:#fff;text-align:center;padding:30px;font-size:26px;overflow-wrap:anywhere}
+#story img{max-width:100%;max-height:90vh}
+.fbar{display:flex;gap:8px;padding:12px}.fbar input{flex:1;padding:12px 16px;border-radius:22px;border:1px solid var(--line);background:var(--card)}
+.pane h2.sec{padding:0 16px;margin:16px 0 6px}
 </style></head><body>
 
 <section id="auth">
@@ -112,9 +131,31 @@ input,textarea{font:inherit;color:var(--text);min-width:0}
 </section>
 
 <section id="home" hidden>
-  <div class="top"><h1>Gup Shup</h1><button class="ic" id="goSettings" aria-label="Settings">&#9881;</button></div>
-  <input id="search" placeholder="Dost dhoondhein">
-  <div id="users"></div>
+  <div class="top"><h1>Gup Shup</h1><button class="ic" id="goFind" aria-label="Dost dhoondhein">&#128269;<b class="pb" id="pb" hidden></b></button><button class="ic" id="goSettings" aria-label="Settings">&#9881;</button></div>
+  <div class="pg" id="pgChats"><input id="search" placeholder="Chats me dhoondhein"><div id="users"></div></div>
+  <div class="pg" id="pgStories" hidden></div>
+  <div class="pg" id="pgCalls" hidden><div class="empty">&#128222;<br><br>Calls ka section jald aa raha hai.</div></div>
+  <div class="nav" id="nav"><button data-t="Chats" class="on"><span>&#128172;</span>Chats</button><button data-t="Stories"><span>&#9711;</span>Stories</button><button data-t="Calls"><span>&#128222;</span>Calls</button></div>
+</section>
+
+<section id="uname" hidden>
+  <div class="pane" style="display:flex;flex-direction:column;justify-content:center;gap:12px">
+    <h1 style="margin:0;color:var(--p)">Apna username chunein</h1>
+    <p style="margin:0;color:var(--muted)">Doston ko aap isi se dhoondhenge. Baad me badla nahi ja sakta.</p>
+    <input type="text" id="uin" placeholder="jaise: ali_khan" maxlength="20" autocapitalize="none">
+    <p class="err" id="uerr"></p>
+    <button class="btn" id="ugo">Aage barhein</button>
+  </div>
+</section>
+
+<section id="find" hidden>
+  <div class="top"><button class="ic" id="fback" aria-label="Wapas">&larr;</button><h1>Dost dhoondhein</h1></div>
+  <div class="pane" style="padding:0">
+    <div class="fbar"><input id="fq" placeholder="@username" autocapitalize="none"><button class="mini" id="fgo">Search</button></div>
+    <div id="fres"></div>
+    <h2 class="sec">Aane wali requests</h2>
+    <div id="reqs"></div>
+  </div>
 </section>
 
 <section id="chat" hidden>
@@ -136,7 +177,7 @@ input,textarea{font:inherit;color:var(--text);min-width:0}
   <div class="top"><button class="ic" id="sback" aria-label="Wapas">&larr;</button><h1>Settings</h1></div>
   <div class="pane">
     <div class="big"><div class="av" id="pav"></div><button class="btn ghost" id="pick">Profile photo badlein</button><input type="file" id="pfile" accept="image/*" hidden></div>
-    <h2>Aap ka naam</h2>
+    <h2>Username</h2><p id="puser" style="margin:0;font-weight:600"></p><h2>Aap ka naam</h2>
     <input type="text" id="pname" maxlength="30">
     <h2>Rang</h2>
     <div class="sw" id="sw"></div>
@@ -149,6 +190,8 @@ input,textarea{font:inherit;color:var(--text);min-width:0}
   </div>
 </section>
 
+<div id="story" hidden></div>
+<input type="file" id="sfile" accept="image/*" hidden>
 <div id="zoom" hidden><img alt=""></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -171,7 +214,7 @@ let me, profile = {}, people = {}, other = null, chatRef = null;
 let stopUsers, stopChat, stopOther, stopInbox, beat, draft = {color:'sky', mode:'light', photo:null};
 const unread = {}, last = {};
 
-const show = s => { for (const id of ['auth','home','chat','settings']) $(id).hidden = id !== s; };
+const show = s => { for (const id of ['auth','home','chat','settings','uname','find']) $(id).hidden = id !== s; };
 const fail = e => { $('err').textContent = e.message; };
 function applyTheme(c, m) {
   document.documentElement.dataset.color = c || 'sky';
@@ -233,10 +276,13 @@ $('logout').onclick = async () => {
   auth.signOut();
 };
 
+let reqIn = {}, reqOut = {}, friends = {}, stops = [], userStops = {}, stories = {}, tab = 'Chats', st;
+const fid = (a, b) => a + '_' + b;
 auth.onAuthStateChanged(async user => {
-  [stopUsers, stopChat, stopOther, stopInbox].forEach(f => f && f());
+  [stopChat, stopOther, stopInbox, ...stops].forEach(f => f && f());
+  Object.values(userStops).forEach(f => f()); userStops = {}; stops = [];
   clearInterval(beat);
-  me = user; people = {}; other = null; chatRef = null;
+  me = user; people = {}; other = null; chatRef = null; reqIn = {}; reqOut = {}; friends = {}; stories = {};
   $('users').textContent = ''; $('msgs').textContent = '';
   if (!user) return show('auth');
   const ref = db.collection('users').doc(user.uid);
@@ -246,14 +292,29 @@ auth.onAuthStateChanged(async user => {
     profile = (await ref.get()).data();
   } catch (e) { show('auth'); return fail(e); }
   applyTheme(profile.color, profile.mode);
+  if (!profile.username) return show('uname');
+  startApp();
+});
+$('ugo').onclick = async () => {
+  const u = $('uin').value.trim().toLowerCase().replace(/^@/, ''); $('uerr').textContent = '';
+  if (!/^[a-z0-9_]{3,20}$/.test(u)) return $('uerr').textContent = '3-20 harf: a-z, 0-9 ya _ istemal karein.';
+  try {
+    if ((await db.collection('usernames').doc(u).get()).exists) return $('uerr').textContent = 'Ye username pehle se le liya gaya hai.';
+    const b = db.batch();
+    b.set(db.collection('usernames').doc(u), {uid: me.uid, name: profile.name});
+    b.update(db.collection('users').doc(me.uid), {username: u});
+    await b.commit(); profile.username = u; startApp();
+  } catch (e) { $('uerr').textContent = e.message; }
+};
+function startApp() {
+  const ref = db.collection('users').doc(me.uid);
   const ping = () => ref.update({lastSeen: TS()}).catch(() => {});
   ping(); beat = setInterval(() => { if (!document.hidden) ping(); }, 30000);
-  show('home');
-  stopUsers = db.collection('users').onSnapshot(snap => {
-    snap.forEach(d => { people[d.id] = d.data(); });
-    drawList();
-  });
-  stopInbox = db.collectionGroup('messages').where('to', '==', user.uid).orderBy('at', 'desc').limit(60)
+  show('home'); go('Chats');
+  stops.push(db.collection('requests').where('to', '==', me.uid).onSnapshot(s => { reqIn = {}; s.forEach(d => reqIn[d.id] = d.data()); sync(); }, () => {}));
+  stops.push(db.collection('requests').where('from', '==', me.uid).onSnapshot(s => { reqOut = {}; s.forEach(d => reqOut[d.id] = d.data()); sync(); }, () => {}));
+  stops.push(watchStories(me.uid));
+  stopInbox = db.collectionGroup('messages').where('to', '==', me.uid).orderBy('at', 'desc').limit(60)
     .onSnapshot(snap => {
       for (const k in unread) delete unread[k];
       for (const k in last) delete last[k];
@@ -264,15 +325,41 @@ auth.onAuthStateChanged(async user => {
       });
       drawList();
     }, e => console.warn('inbox', e.message));
-});
+}
+function watchStories(id) {
+  return db.collection('users').doc(id).collection('stories').where('at', '>', new Date(Date.now() - 864e5))
+    .onSnapshot(s => { stories[id] = s.docs.map(x => x.data()).sort((a, b) => a.at.toMillis() - b.at.toMillis()); if (tab === 'Stories') drawStories(); }, () => {});
+}
+function sync() {
+  const f = {};
+  for (const r of Object.values(reqIn)) if (r.status === 'accepted') f[r.from] = 1;
+  for (const r of Object.values(reqOut)) if (r.status === 'accepted') f[r.to] = 1;
+  friends = f;
+  for (const id in f) if (!userStops[id]) {
+    const un = db.collection('users').doc(id).onSnapshot(d => { people[id] = d.data(); drawList(); if (tab === 'Stories') drawStories(); }, () => {});
+    const us = watchStories(id);
+    userStops[id] = () => { un(); us(); };
+  }
+  for (const id in userStops) if (!f[id]) { userStops[id](); delete userStops[id]; delete people[id]; delete stories[id]; }
+  const n = Object.values(reqIn).filter(r => r.status === 'pending').length;
+  $('pb').hidden = !n; $('pb').textContent = n;
+  drawList(); if (!$('find').hidden) drawFind();
+}
+function go(t) {
+  tab = t;
+  for (const x of ['Chats', 'Stories', 'Calls']) $('pg' + x).hidden = x !== t;
+  [...$('nav').children].forEach(b => { b.className = b.dataset.t === t ? 'on' : ''; });
+  if (t === 'Stories') drawStories();
+}
+$('nav').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.t); };
 
 function drawList() {
   if (!me || $('home').hidden) return;
   const q = $('search').value.trim().toLowerCase();
-  const rows = Object.entries(people).filter(([id, p]) => id !== me.uid && (p.name || '').toLowerCase().includes(q))
+  const rows = Object.entries(people).filter(([id, p]) => p && id !== me.uid && (p.name || '').toLowerCase().includes(q))
     .sort((a, b) => ((last[b[0]] && last[b[0]].at.toMillis()) || 0) - ((last[a[0]] && last[a[0]].at.toMillis()) || 0));
   $('users').textContent = '';
-  if (!rows.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = q ? 'Koi nahi mila.' : 'Abhi koi dost nahi. Unhein link bhejein, wo account banayein.'; $('users').append(e); return; }
+  if (!rows.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = q ? 'Koi nahi mila.' : 'Abhi koi dost nahi. Upar \uD83D\uDD0D se username dhoond kar request bhejein.'; $('users').append(e); return; }
   for (const [id, p] of rows) {
     const b = document.createElement('button'), av = document.createElement('div'), meta = document.createElement('div');
     b.className = 'row'; av.className = 'av'; meta.className = 'meta';
@@ -346,7 +433,77 @@ $('file').onchange = async () => {
   try { send({img: await shrink(f, 900, 0.7)}); } catch (e) { alert(e.message); }
 };
 
+function srow(p, ring, title, sub, onclick, right) {
+  const b = document.createElement('div'), av = document.createElement('div'), meta = document.createElement('div'), nm = document.createElement('b'), sm = document.createElement('small');
+  b.className = 'row'; av.className = 'av'; meta.className = 'meta'; setAv(av, p);
+  nm.textContent = title; sm.textContent = sub; meta.append(nm, sm);
+  if (ring) { const r = document.createElement('div'); r.className = 'ring'; r.append(av); b.append(r); } else b.append(av);
+  b.append(meta); if (right) b.append(...right);
+  if (onclick) { b.style.cursor = 'pointer'; b.onclick = onclick; }
+  return b;
+}
+const note = t => { const e = document.createElement('div'); e.className = 'empty'; e.textContent = t; return e; };
+const mini = (t, f, g) => { const b = document.createElement('button'); b.className = 'mini' + (g ? ' g' : ''); b.textContent = t; b.onclick = e => { e.stopPropagation(); f(); }; return b; };
+
+function drawStories() {
+  const box = $('pgStories'); box.textContent = '';
+  const mine = stories[me.uid] || [];
+  box.append(srow(profile, mine.length > 0, 'Meri story', mine.length ? mine.length + ' story, dekhne ke liye tap karein' : 'Abhi koi story nahi', () => mine.length ? viewStory(mine) : addStory(), mine.length ? [] : null));
+  box.append(srow({name: '+'}, false, 'Nayi story lagayein', 'Text ya tasveer, 24 ghante tak', addStory));
+  const ids = Object.keys(friends).filter(id => (stories[id] || []).length && people[id]);
+  if (!ids.length) box.append(note('Dosto ki koi story nahi.'));
+  ids.forEach(id => box.append(srow(people[id], true, people[id].name, stories[id].length + ' story', () => viewStory(stories[id]))));
+}
+function addStory() {
+  const t = prompt('Story likhein. Tasveer ke liye khali chhor kar OK dabayein:');
+  if (t === null) return;
+  if (t.trim()) return saveStory({text: t.trim().slice(0, 200), bg: Object.values(COLORS)[Math.floor(Math.random() * 5)]});
+  $('sfile').click();
+}
+$('sfile').onchange = async () => {
+  const f = $('sfile').files[0]; $('sfile').value = ''; if (!f) return;
+  try { saveStory({img: await shrink(f, 900, 0.7)}); } catch (e) { alert(e.message); }
+};
+function saveStory(x) { db.collection('users').doc(me.uid).collection('stories').add(Object.assign({at: TS()}, x)).catch(e => alert(e.message)); }
+function viewStory(list, i = 0) {
+  clearTimeout(st); const el = $('story');
+  if (i >= list.length) { el.hidden = true; return; }
+  const s = list[i]; el.hidden = false; el.textContent = ''; el.style.background = s.img ? '#000' : (s.bg || COLORS.sky);
+  if (s.img) { const im = document.createElement('img'); im.src = s.img; el.append(im); } else el.textContent = s.text;
+  el.onclick = () => viewStory(list, i + 1); st = setTimeout(() => viewStory(list, i + 1), 4000);
+}
+
+$('goFind').onclick = () => { $('fq').value = ''; $('fres').textContent = ''; show('find'); drawFind(); };
+$('fback').onclick = () => show('home');
+$('fgo').onclick = () => searchUser();
+$('fq').onkeydown = e => { if (e.key === 'Enter') searchUser(); };
+async function searchUser() {
+  const u = $('fq').value.trim().toLowerCase().replace(/^@/, ''), box = $('fres'); box.textContent = '';
+  if (!u) return;
+  let d; try { d = await db.collection('usernames').doc(u).get(); } catch (e) { return box.append(note(e.message)); }
+  if (!d.exists) return box.append(note('Is username ka koi nahi mila.'));
+  const {uid, name} = d.data();
+  if (uid === me.uid) return box.append(note('Ye aap ka apna username hai.'));
+  const out = reqOut[fid(me.uid, uid)], inc = reqIn[fid(uid, me.uid)];
+  let right;
+  if (friends[uid]) right = [mini('Dost hain', () => { openChat(uid); }, true)];
+  else if (out) right = [mini('Request bhej di', () => {}, true)];
+  else if (inc) right = [mini('Accept', () => db.collection('requests').doc(fid(uid, me.uid)).update({status: 'accepted'}))];
+  else right = [mini('Request', () => db.collection('requests').doc(fid(me.uid, uid)).set({from: me.uid, to: uid, fromName: profile.name, fromUsername: profile.username, status: 'pending', at: TS()}).then(searchUser).catch(e => alert(e.message)))];
+  box.append(srow({name}, false, name, '@' + u, null, right));
+}
+function drawFind() {
+  const box = $('reqs'); box.textContent = '';
+  const list = Object.entries(reqIn).filter(([, r]) => r.status === 'pending');
+  if (!list.length) box.append(note('Koi nayi request nahi.'));
+  for (const [id, r] of list) box.append(srow({name: r.fromName}, false, r.fromName, '@' + r.fromUsername, null, [
+    mini('Accept', () => db.collection('requests').doc(id).update({status: 'accepted'}).catch(e => alert(e.message))),
+    mini('Hatao', () => db.collection('requests').doc(id).delete().catch(e => alert(e.message)), true)]));
+  if ($('fq').value.trim()) searchUser();
+}
+
 function openSettings() {
+  $('puser').textContent = '@' + (profile.username || '');
   draft = {color: profile.color || 'sky', mode: profile.mode || 'light', photo: profile.photo || null};
   $('pname').value = profile.name || '';
   $('sw').textContent = '';
@@ -376,6 +533,7 @@ $('save').onclick = async () => {
   const name = $('pname').value.trim(); if (!name) return alert('Naam khali nahi ho sakta.');
   try {
     await db.collection('users').doc(me.uid).update({name, color: draft.color, mode: draft.mode, photo: draft.photo || null});
+    if (profile.username) await db.collection('usernames').doc(profile.username).update({name}).catch(() => {});
     profile = Object.assign(profile, {name, color: draft.color, mode: draft.mode, photo: draft.photo});
     show('home'); drawList();
   } catch (e) { alert(e.message); }
