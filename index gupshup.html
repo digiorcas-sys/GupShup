@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gup Shup</title>
+<style>
+:root{--bg:#f2f6f5;--card:#fff;--text:#14211d;--mine:#cfeede;--muted:#66756f;--accent:#0b6e55;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1715;--card:#1b2623;--text:#e8f0ed;--mine:#14503f;--muted:#9aaba5;--accent:#1f9d7c;color-scheme:dark}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{height:100dvh;background:var(--bg);color:var(--text);font:16px system-ui,sans-serif}
+section{height:100%;max-width:600px;margin:auto;display:flex;flex-direction:column}
+[hidden]{display:none!important}
+header{display:flex;gap:10px;align-items:center;padding:12px;background:var(--accent);color:#fff;font-weight:700}
+header span{flex:1}
+input{font:inherit;padding:12px 14px;border:1px solid var(--muted);border-radius:22px;background:var(--card);color:var(--text);min-width:0}
+button{font:inherit;padding:10px 16px;border:0;border-radius:22px;background:var(--accent);color:#fff;cursor:pointer}
+#auth{justify-content:center;gap:12px;padding:24px}
+#err{color:#d5483b;min-height:1.4em;margin:0}
+#users{overflow-y:auto}
+#users button{display:block;width:100%;text-align:left;background:var(--card);color:var(--text);border-radius:0;border-bottom:1px solid var(--bg);padding:16px}
+#msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+.m{align-self:flex-start;max-width:80%;padding:8px 12px;border-radius:14px;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere}
+.me{align-self:flex-end;background:var(--mine)}
+.m small{display:block;font-size:11px;color:var(--muted);text-align:right}
+#bar{display:flex;gap:8px;padding:10px}#bar input{flex:1}
+</style></head><body>
+
+<section id="auth">
+  <h1>Gup Shup</h1>
+  <input id="name" placeholder="Aap ka naam (sirf naye account ke liye)" maxlength="30">
+  <input id="email" type="email" placeholder="Email">
+  <input id="pass" type="password" placeholder="Password (kam az kam 6)">
+  <button id="login">Login</button>
+  <button id="signup">Naya account banayein</button>
+  <p id="err"></p>
+</section>
+
+<section id="home" hidden>
+  <header><span>Dost chunein</span><button id="logout">Logout</button></header>
+  <div id="users"></div>
+</section>
+
+<section id="chat" hidden>
+  <header><button id="back" aria-label="Wapas">←</button><span id="who"></span></header>
+  <div id="msgs"></div>
+  <div id="bar"><input id="text" placeholder="Message likhein" maxlength="1000"><button id="send">Send</button></div>
+</section>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyB5uhfdcTuctxH0Am3cjkv5QbzTGRiQe-E",
+  authDomain: "gupshup-2eee2.firebaseapp.com",
+  projectId: "gupshup-2eee2",
+  storageBucket: "gupshup-2eee2.firebasestorage.app",
+  messagingSenderId: "534891556941",
+  appId: "1:534891556941:web:014eae326f0e761f246c04"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth(), db = firebase.firestore();
+const $ = id => document.getElementById(id);
+let me, chatRef, stopUsers, stopChat;
+
+function show(screen) {
+  for (const id of ['auth', 'home', 'chat']) $(id).hidden = id !== screen;
+}
+const fail = e => { $('err').textContent = e.message; };
+
+$('login').onclick = () => {
+  $('err').textContent = '';
+  auth.signInWithEmailAndPassword($('email').value.trim(), $('pass').value).catch(fail);
+};
+$('signup').onclick = () => {
+  $('err').textContent = '';
+  if (!$('name').value.trim()) return fail({message: 'Pehle apna naam likhein.'});
+  auth.createUserWithEmailAndPassword($('email').value.trim(), $('pass').value).catch(fail);
+};
+$('logout').onclick = () => auth.signOut();
+
+auth.onAuthStateChanged(async user => {
+  if (stopUsers) stopUsers();
+  if (stopChat) stopChat();
+  me = user;
+  $('users').textContent = '';
+  $('msgs').textContent = '';
+  if (!user) return show('auth');
+  try {
+    const ref = db.collection('users').doc(user.uid);
+    if (!(await ref.get()).exists) {
+      await ref.set({name: $('name').value.trim() || user.email.split('@')[0]});
+    }
+  } catch (e) { return fail(e); }
+  show('home');
+  stopUsers = db.collection('users').onSnapshot(snap => {
+    $('users').textContent = '';
+    snap.forEach(d => {
+      if (d.id === user.uid) return;
+      const b = document.createElement('button');
+      b.textContent = d.data().name;
+      b.onclick = () => openChat(d.id, d.data().name);
+      $('users').append(b);
+    });
+    if (!$('users').children.length) $('users').textContent = 'Abhi koi dost nahi. Unhein link bhejein.';
+  }, e => alert(e.message));
+});
+
+function openChat(otherId, name) {
+  if (stopChat) stopChat();
+  $('who').textContent = name;
+  $('msgs').textContent = '';
+  chatRef = db.collection('chats').doc([me.uid, otherId].sort().join('_')).collection('messages');
+  show('chat');
+  stopChat = chatRef.orderBy('at').limitToLast(100).onSnapshot(snap => {
+    $('msgs').textContent = '';
+    snap.forEach(d => {
+      const m = d.data(), box = document.createElement('div'), time = document.createElement('small');
+      box.className = 'm' + (m.from === me.uid ? ' me' : '');
+      time.textContent = m.at ? m.at.toDate().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '…';
+      box.append(m.text, time);
+      $('msgs').append(box);
+    });
+    $('msgs').scrollTop = $('msgs').scrollHeight;
+  }, e => alert(e.message));
+}
+
+$('back').onclick = () => { stopChat(); show('home'); };
+
+function send() {
+  const text = $('text').value.trim();
+  if (!text) return;
+  $('text').value = '';
+  chatRef.add({from: me.uid, text, at: firebase.firestore.FieldValue.serverTimestamp()})
+    .catch(e => { $('text').value = text; alert(e.message); });
+}
+$('send').onclick = send;
+$('text').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) send(); };
+</script>
+</body></html>
